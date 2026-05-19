@@ -1,0 +1,8 @@
+{
+  "runId": "2026-05-19T12-48-52",
+  "userPrompt": "赛博朋克风格的未来城市街区",
+  "startedAt": "2026-05-19T12:48:52.638Z",
+  "steps": {},
+  "error": "Image Gen API error 401: {\"error\":{\"message\":\"Missing Authentication header\",\"code\":401}}",
+  "warnings": []
+}

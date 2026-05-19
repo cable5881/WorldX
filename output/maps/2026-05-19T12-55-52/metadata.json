@@ -1,0 +1,8 @@
+{
+  "runId": "2026-05-19T12-55-52",
+  "userPrompt": "赛博朋克风格的未来城市街区",
+  "startedAt": "2026-05-19T12:55:52.519Z",
+  "steps": {},
+  "error": "Image Gen API error 400: {\"error\":{\"code\":\"InvalidParameter\",\"message\":\"The parameter `model` specified in the request are not valid: the requested model doubao-seedream-5-0-260128 does not support this api.. Request id: 021779195352939dd742fe08f96381a9e3cd447cf1b9ac3d42b03\",\"param\":\"model\",\"type\":\"BadRequest\"}}",
+  "warnings": []
+}

@@ -51,6 +51,45 @@ function useGoogleNativeProvider() {
   );
 }
 
+// Volcengine Ark 使用 POST /images/generations 接口（OpenAI images API 格式）
+function useVolcesProvider() {
+  return (
+    PROVIDER === "volces" ||
+    PROVIDER === "volcengine" ||
+    BASE_URL.includes("volces.com") ||
+    BASE_URL.includes("volcengine.com")
+  );
+}
+
+// Ark 只支持 2k/3k/4k 或 WIDTHxHEIGHT，不支持 1K
+// doubao-seedream-5.0 要求总像素 >= 3,686,400（即 2560x1440 以上）
+const VOLCES_SIZE_MAP = { "1K": "2048x2048", "2K": "2k", "4K": "4k" };
+function mapVolcesSize(size) {
+  return VOLCES_SIZE_MAP[size] || VOLCES_SIZE_MAP[size?.toUpperCase()] || "2048x2048";
+}
+
+async function postVolcesRequest(body, { apiKey, signal }) {
+  return fetch(`${BASE_URL}/images/generations`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+}
+
+function extractVolcesImageBuffer(data) {
+  const items = Array.isArray(data.data) ? data.data : [];
+  if (items.length === 0) throw new Error("No data in Volces image response");
+  const item = items[0];
+  if (item.b64_json) return Buffer.from(item.b64_json, "base64");
+  if (item.url) throw new Error("Volces returned URL instead of b64_json; set response_format=b64_json");
+  if (item.error) throw new Error(`Volces image error: ${item.error.message || JSON.stringify(item.error)}`);
+  throw new Error("No b64_json in Volces image response");
+}
+
 function getGoogleNativeBaseUrl() {
   const trimmed = BASE_URL.replace(/\/+$/, "");
   return trimmed.endsWith("/openai")
@@ -110,20 +149,28 @@ export async function generateImage(
             apiKey: API_KEY,
             signal: controller.signal,
           })
-        : await fetch(`${BASE_URL}/chat/completions`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
+        : useVolcesProvider()
+          ? await postVolcesRequest({
               model: MODEL,
-              messages: [{ role: "user", content: prompt }],
-              modalities: ["image", "text"],
-              image_config: { aspect_ratio: aspectRatio, image_size: imageSize },
-            }),
-            signal: controller.signal,
-          });
+              prompt: nativePrompt,
+              size: mapVolcesSize(imageSize),
+              response_format: "b64_json",
+              watermark: false,
+            }, { apiKey: API_KEY, signal: controller.signal })
+          : await fetch(`${BASE_URL}/chat/completions`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: MODEL,
+                messages: [{ role: "user", content: prompt }],
+                modalities: ["image", "text"],
+                image_config: { aspect_ratio: aspectRatio, image_size: imageSize },
+              }),
+              signal: controller.signal,
+            });
 
       if (!res.ok) {
         const err = await res.text();
@@ -135,7 +182,9 @@ export async function generateImage(
       const data = await res.json();
       const buf = useGoogleNativeProvider()
         ? extractGoogleNativeImageBuffer(data)
-        : extractImageBuffer(data);
+        : useVolcesProvider()
+          ? extractVolcesImageBuffer(data)
+          : extractImageBuffer(data);
       logModelImageResponse(logStep, MODEL, "(returned to caller)", buf.length);
       return buf;
     } catch (e) {
@@ -180,31 +229,40 @@ export async function editImage(text, imageBuffer, { imageSize = "2K", logStep =
               signal: controller.signal,
             },
           )
-        : await fetch(`${BASE_URL}/chat/completions`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
+        : useVolcesProvider()
+          ? await postVolcesRequest({
               model: MODEL,
-              messages: [
-                {
-                  role: "user",
-                  content: [
-                    { type: "text", text },
-                    {
-                      type: "image_url",
-                      image_url: { url: `data:image/png;base64,${base64}` },
-                    },
-                  ],
-                },
-              ],
-              modalities: ["image", "text"],
-              image_config: { image_size: imageSize },
-            }),
-            signal: controller.signal,
-          });
+              prompt: text,
+              image: `data:image/png;base64,${base64}`,
+              size: mapVolcesSize(imageSize),
+              response_format: "b64_json",
+              watermark: false,
+            }, { apiKey: API_KEY, signal: controller.signal })
+          : await fetch(`${BASE_URL}/chat/completions`, {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${API_KEY}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                model: MODEL,
+                messages: [
+                  {
+                    role: "user",
+                    content: [
+                      { type: "text", text },
+                      {
+                        type: "image_url",
+                        image_url: { url: `data:image/png;base64,${base64}` },
+                      },
+                    ],
+                  },
+                ],
+                modalities: ["image", "text"],
+                image_config: { image_size: imageSize },
+              }),
+              signal: controller.signal,
+            });
 
       if (!res.ok) {
         const err = await res.text();
@@ -216,7 +274,9 @@ export async function editImage(text, imageBuffer, { imageSize = "2K", logStep =
       const data = await res.json();
       const buf = useGoogleNativeProvider()
         ? extractGoogleNativeImageBuffer(data)
-        : extractImageBuffer(data);
+        : useVolcesProvider()
+          ? extractVolcesImageBuffer(data)
+          : extractImageBuffer(data);
       logModelImageResponse(logStep, MODEL, "(returned to caller)", buf.length);
       return buf;
     } catch (e) {

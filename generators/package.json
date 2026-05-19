@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "map:start": "node map/src/index.mjs",
+    "map:web": "node map/src/web-server.mjs",
     "character:start": "node character/src/index.mjs"
   },
   "dependencies": {

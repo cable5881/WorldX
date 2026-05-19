@@ -1,0 +1,8 @@
+{
+  "runId": "2026-05-19T13-18-20",
+  "userPrompt": "赛博朋克风格的未来城市街区",
+  "startedAt": "2026-05-19T13:18:20.863Z",
+  "steps": {},
+  "error": "Image Gen API error 400: {\"error\":{\"code\":\"InvalidParameter\",\"message\":\"The parameter `size` specified in the request is not valid: size must be one of 'WIDTHxHEIGHT', '2k', '3k', or '4k'. Request id: 021779196701499ec3db73c4849487ff7f18447ab3797c2bff16b\",\"param\":\"\",\"type\":\"\"}}",
+  "warnings": []
+}

@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WorldX - 地图生成器</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0f1419;
+      color: #e7e9ea;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px;
+    }
+    h1 {
+      font-size: 2rem;
+      margin-bottom: 8px;
+      background: linear-gradient(135deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .subtitle { color: #71767b; margin-bottom: 32px; font-size: 0.9rem; }
+    .input-area {
+      width: 100%; max-width: 700px;
+      display: flex; gap: 12px; margin-bottom: 24px;
+    }
+    .input-area input {
+      flex: 1; padding: 14px 18px; border-radius: 12px;
+      border: 1px solid #2f3336; background: #1a1f25; color: #e7e9ea;
+      font-size: 1rem; outline: none; transition: border-color 0.2s;
+    }
+    .input-area input:focus { border-color: #60a5fa; }
+    .input-area input::placeholder { color: #71767b; }
+    .input-area button {
+      padding: 14px 28px; border-radius: 12px; border: none;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      color: white; font-size: 1rem; font-weight: 600;
+      cursor: pointer; transition: opacity 0.2s, transform 0.1s; white-space: nowrap;
+    }
+    .input-area button:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+    .input-area button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .progress-panel { width: 100%; max-width: 700px; margin-bottom: 24px; }
+    .progress-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 16px; border-radius: 8px; margin-bottom: 6px;
+      background: #1a1f25; border: 1px solid #2f3336;
+      font-size: 0.9rem; transition: border-color 0.3s, background 0.3s;
+    }
+    .progress-item.active { border-color: #60a5fa; background: #1a2332; }
+    .progress-item.done  { border-color: #22c55e; background: #0f2419; }
+    .progress-item.error { border-color: #ef4444; background: #2a1215; }
+    .progress-dot { width: 10px; height: 10px; border-radius: 50%; background: #71767b; flex-shrink: 0; }
+    .progress-item.active .progress-dot { background: #60a5fa; animation: pulse 1.2s infinite; }
+    .progress-item.done .progress-dot  { background: #22c55e; }
+    .progress-item.error .progress-dot { background: #ef4444; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* 地图展示 */
+    .map-display {
+      width: 100%; max-width: 900px;
+      border-radius: 16px; overflow: hidden;
+      border: 1px solid #2f3336; background: #1a1f25;
+      display: none; margin-bottom: 32px;
+    }
+    .map-display.visible { display: block; }
+    .map-display img {
+      width: 100%; height: auto; display: block;
+      cursor: zoom-in; transition: opacity 0.2s;
+    }
+    .map-display img:hover { opacity: 0.92; }
+    .map-info {
+      padding: 16px 20px; display: flex; gap: 20px; flex-wrap: wrap;
+      font-size: 0.85rem; color: #71767b; border-top: 1px solid #2f3336;
+      align-items: center;
+    }
+    .map-info span { display: flex; align-items: center; gap: 6px; }
+    .map-info .label { color: #a1a1aa; font-weight: 500; }
+    .download-btn {
+      margin-left: auto; padding: 6px 14px; border-radius: 8px;
+      border: 1px solid #2f3336; background: #1a1f25; color: #a1a1aa;
+      font-size: 0.82rem; cursor: pointer; transition: all 0.2s; text-decoration: none;
+    }
+    .download-btn:hover { border-color: #60a5fa; color: #60a5fa; }
+
+    /* Lightbox */
+    .lightbox {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.92); z-index: 1000;
+      align-items: center; justify-content: center;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 95vw; max-height: 95vh;
+      border-radius: 8px; box-shadow: 0 0 60px rgba(0,0,0,0.8);
+      cursor: default;
+    }
+    .lightbox-close {
+      position: absolute; top: 20px; right: 24px;
+      font-size: 2rem; color: #71767b; cursor: pointer; line-height: 1;
+      transition: color 0.2s;
+    }
+    .lightbox-close:hover { color: #e7e9ea; }
+
+    /* 示例 */
+    .examples { width: 100%; max-width: 700px; margin-bottom: 24px; }
+    .examples-title { font-size: 0.8rem; color: #71767b; margin-bottom: 8px; }
+    .example-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .example-chip {
+      padding: 6px 14px; border-radius: 20px; border: 1px solid #2f3336;
+      background: #1a1f25; color: #a1a1aa; font-size: 0.82rem;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .example-chip:hover { border-color: #60a5fa; color: #60a5fa; background: #1a2332; }
+
+    /* 历史记录 */
+    .history-section { width: 100%; max-width: 900px; }
+    .history-title {
+      font-size: 1rem; font-weight: 600; color: #a1a1aa;
+      margin-bottom: 12px; padding-bottom: 8px;
+      border-bottom: 1px solid #2f3336;
+    }
+    .history-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+    }
+    .history-card {
+      border-radius: 10px; overflow: hidden;
+      border: 1px solid #2f3336; background: #1a1f25;
+      cursor: pointer; transition: border-color 0.2s, transform 0.15s;
+    }
+    .history-card:hover { border-color: #60a5fa; transform: translateY(-2px); }
+    .history-card img { width: 100%; aspect-ratio: 1/1; object-fit: cover; display: block; }
+    .history-card .card-info {
+      padding: 8px 10px; font-size: 0.75rem; color: #71767b;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .history-card .card-prompt {
+      font-size: 0.8rem; color: #a1a1aa; margin-bottom: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <h1>WorldX Map Generator</h1>
+  <p class="subtitle">输入地图描述，AI 将为你生成完整的游戏地图</p>
+
+  <div class="input-area">
+    <input type="text" id="promptInput" placeholder="描述你想要的地图，例如：一个中世纪小镇..." autofocus>
+    <button id="generateBtn" onclick="startGenerate()">生成地图</button>
+  </div>
+
+  <div class="examples">
+    <div class="examples-title">试试这些:</div>
+    <div class="example-chips">
+      <span class="example-chip" onclick="useExample(this)">一个宁静的日式温泉小镇</span>
+      <span class="example-chip" onclick="useExample(this)">赛博朋克风格的未来城市街区</span>
+      <span class="example-chip" onclick="useExample(this)">魔法森林中的精灵村庄</span>
+      <span class="example-chip" onclick="useExample(this)">海盗港口与集市</span>
+    </div>
+  </div>
+
+  <div class="progress-panel" id="progressPanel"></div>
+
+  <div class="map-display" id="mapDisplay">
+    <img id="mapImage" src="" alt="Generated Map" onclick="openLightbox(this.src)">
+    <div class="map-info" id="mapInfo"></div>
+  </div>
+
+  <div class="history-section" id="historySection" style="display:none">
+    <div class="history-title">历史生成记录</div>
+    <div class="history-grid" id="historyGrid"></div>
+  </div>
+
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <span class="lightbox-close" onclick="closeLightbox()">✕</span>
+    <img id="lightboxImg" src="" alt="" onclick="event.stopPropagation()">
+  </div>
+
+  <script>
+    const promptInput = document.getElementById('promptInput');
+    const generateBtn = document.getElementById('generateBtn');
+    const progressPanel = document.getElementById('progressPanel');
+    const mapDisplay = document.getElementById('mapDisplay');
+    const mapImage = document.getElementById('mapImage');
+    const mapInfo = document.getElementById('mapInfo');
+
+    promptInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !generateBtn.disabled) startGenerate();
+    });
+
+    function useExample(el) { promptInput.value = el.textContent; promptInput.focus(); }
+
+    // ── Lightbox ────────────────────────────────────────────────────────────
+    function openLightbox(src) {
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightbox').classList.add('open');
+    }
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('open');
+    }
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+
+    // ── 历史记录 ─────────────────────────────────────────────────────────────
+    async function loadHistory() {
+      try {
+        const res = await fetch('/api/runs');
+        const runs = await res.json();
+        if (!Array.isArray(runs) || runs.length === 0) return;
+        const section = document.getElementById('historySection');
+        const grid = document.getElementById('historyGrid');
+        grid.innerHTML = '';
+        runs.forEach((run) => {
+          const runId = run.runId;
+          const imgUrl = `/output/${runId}/01-original-map.png`;
+          const prompt = run.userPrompt || runId;
+          const date = runId.replace('T', ' ').replace(/-/g, (m, i) => i > 9 ? ':' : '-').slice(0, 16);
+          const card = document.createElement('div');
+          card.className = 'history-card';
+          card.innerHTML = `
+            <img src="${imgUrl}" alt="${prompt}" onerror="this.style.display='none'">
+            <div class="card-info">
+              <div class="card-prompt">${prompt}</div>
+              <div>${date}</div>
+            </div>`;
+          card.onclick = () => openLightbox(imgUrl);
+          grid.appendChild(card);
+        });
+        section.style.display = 'block';
+      } catch {}
+    }
+    loadHistory();
+
+    // ── 生成 ─────────────────────────────────────────────────────────────────
+    let currentRunId = null;
+
+    async function startGenerate() {
+      const prompt = promptInput.value.trim();
+      if (!prompt) return;
+
+      generateBtn.disabled = true;
+      generateBtn.textContent = '生成中...';
+      progressPanel.innerHTML = '';
+      progressItems.clear();
+      mapDisplay.classList.remove('visible');
+      currentRunId = null;
+
+      try {
+        const response = await fetch('/api/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt }),
+        });
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          let eventType = '';
+          for (const line of lines) {
+            if (line.startsWith('event: ')) eventType = line.slice(7);
+            else if (line.startsWith('data: ')) {
+              const data = JSON.parse(line.slice(6));
+              handleEvent(eventType, data);
+            }
+          }
+        }
+      } catch (err) {
+        addProgress('连接失败: ' + err.message, 'error');
+      }
+
+      generateBtn.disabled = false;
+      generateBtn.textContent = '生成地图';
+      // 刷新历史记录
+      loadHistory();
+    }
+
+    function handleEvent(event, data) {
+      switch (event) {
+        case 'progress':
+          if (data.done) updateProgress(data.step, data.message, 'done');
+          else addProgress(data.message, 'active', data.step);
+          break;
+        case 'preview':
+          mapImage.src = 'data:image/png;base64,' + data.image;
+          mapDisplay.classList.add('visible');
+          mapInfo.innerHTML = '<span><span class="label">预览</span> 生成中...</span>';
+          break;
+        case 'complete':
+          currentRunId = data.runId;
+          mapImage.src = 'data:image/png;base64,' + data.mapImage;
+          mapDisplay.classList.add('visible');
+          mapInfo.innerHTML = `
+            <span><span class="label">Run ID</span> ${data.runId}</span>
+            <span><span class="label">网格</span> ${data.grid.width}×${data.grid.height}</span>
+            <span><span class="label">Tile</span> ${data.grid.tileSize}px</span>
+            <span><span class="label">区域</span> ${data.regions}</span>
+            <span><span class="label">元素</span> ${data.elements}</span>
+            <a class="download-btn" href="/output/${data.runId}/01-original-map.png" download="map-${data.runId}.png">下载原图</a>
+          `;
+          break;
+        case 'error':
+          addProgress('错误: ' + data.message, 'error');
+          break;
+      }
+    }
+
+    const progressItems = new Map();
+    function addProgress(message, status, step) {
+      if (step && progressItems.has(step)) {
+        const el = progressItems.get(step);
+        el.className = 'progress-item ' + status;
+        el.querySelector('.progress-text').textContent = message;
+        return;
+      }
+      const div = document.createElement('div');
+      div.className = 'progress-item ' + status;
+      div.innerHTML = `<span class="progress-dot"></span><span class="progress-text">${message}</span>`;
+      progressPanel.appendChild(div);
+      if (step) progressItems.set(step, div);
+    }
+    function updateProgress(step, message, status) {
+      if (progressItems.has(step)) {
+        const el = progressItems.get(step);
+        el.className = 'progress-item ' + status;
+        el.querySelector('.progress-text').textContent = message;
+      } else {
+        addProgress(message, status, step);
+      }
+    }
+  </script>
+</body>
+</html>
