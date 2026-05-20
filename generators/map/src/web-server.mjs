@@ -98,8 +98,8 @@ async function runPipeline(userPrompt, res) {
       bytes: originalMap.length, reviewPassed: step1.reviewPassed, attempts: step1.attempts,
     };
     sendSSE(res, "progress", { step: 1, message: "地图生成完成", done: true });
-    // 发送原始地图预览
-    sendSSE(res, "preview", { step: 1, image: originalMap.toString("base64") });
+    // 发送预览信号（用路径，不发 base64 避免大包拆包问题）
+    sendSSE(res, "preview", { runId, imageUrl: `/output/${runId}/01-original-map.png` });
 
     // Step 2
     sendSSE(res, "progress", { step: 2, message: "正在压缩地图..." });
@@ -170,14 +170,15 @@ async function runPipeline(userPrompt, res) {
 
     sendSSE(res, "progress", { step: 6, message: "输出构建完成", done: true });
 
-    // 发送最终结果
+    // 发送最终结果（只发元数据和路径，不发 base64 大包）
     sendSSE(res, "complete", {
       runId,
       grid: { width: gridWidth, height: gridHeight, tileSize },
       regions: scaledRegions.length,
       elements: scaledElements.length,
-      backgroundImage: bgBuffer.toString("base64"),
-      mapImage: originalMap.toString("base64"),
+      mapImageUrl: `/output/${runId}/01-original-map.png`,
+      walkableUrl: `/output/${runId}/04-walkable-marked.png`,
+      backgroundUrl: `/output/${runId}/06-background.png`,
     });
 
   } catch (err) {

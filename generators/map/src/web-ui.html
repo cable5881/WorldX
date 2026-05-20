@@ -85,6 +85,11 @@
       font-size: 0.82rem; cursor: pointer; transition: all 0.2s; text-decoration: none;
     }
     .download-btn:hover { border-color: #60a5fa; color: #60a5fa; }
+    .map-section-label {
+      padding: 10px 20px; font-size: 0.8rem; font-weight: 600;
+      color: #71767b; letter-spacing: 0.05em; text-transform: uppercase;
+      border-bottom: 1px solid #2f3336;
+    }
 
     /* Lightbox */
     .lightbox {
@@ -171,6 +176,11 @@
     <div class="map-info" id="mapInfo"></div>
   </div>
 
+  <div class="map-display" id="walkableDisplay">
+    <div class="map-section-label">可行走区域图</div>
+    <img id="walkableImage" src="" alt="Walkable Map" onclick="openLightbox(this.src)">
+  </div>
+
   <div class="history-section" id="historySection" style="display:none">
     <div class="history-title">历史生成记录</div>
     <div class="history-grid" id="historyGrid"></div>
@@ -248,6 +258,7 @@
       progressPanel.innerHTML = '';
       progressItems.clear();
       mapDisplay.classList.remove('visible');
+      document.getElementById('walkableDisplay').classList.remove('visible');
       currentRunId = null;
 
       try {
@@ -293,21 +304,24 @@
           else addProgress(data.message, 'active', data.step);
           break;
         case 'preview':
-          mapImage.src = 'data:image/png;base64,' + data.image;
+          mapImage.src = data.imageUrl;
           mapDisplay.classList.add('visible');
           mapInfo.innerHTML = '<span><span class="label">预览</span> 生成中...</span>';
           break;
         case 'complete':
           currentRunId = data.runId;
-          mapImage.src = 'data:image/png;base64,' + data.mapImage;
+          mapImage.src = data.mapImageUrl;
           mapDisplay.classList.add('visible');
+          // 展示可行走区域图
+          document.getElementById('walkableImage').src = data.walkableUrl;
+          document.getElementById('walkableDisplay').classList.add('visible');
           mapInfo.innerHTML = `
             <span><span class="label">Run ID</span> ${data.runId}</span>
             <span><span class="label">网格</span> ${data.grid.width}×${data.grid.height}</span>
             <span><span class="label">Tile</span> ${data.grid.tileSize}px</span>
             <span><span class="label">区域</span> ${data.regions}</span>
             <span><span class="label">元素</span> ${data.elements}</span>
-            <a class="download-btn" href="/output/${data.runId}/01-original-map.png" download="map-${data.runId}.png">下载原图</a>
+            <a class="download-btn" href="${data.mapImageUrl}" download="map-${data.runId}.png">下载原图</a>
           `;
           break;
         case 'error':

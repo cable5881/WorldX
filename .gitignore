@@ -9,3 +9,4 @@ output/worlds/*/
 .DS_Store
 *.log
 library/worlds/*/timelines/
+output/
